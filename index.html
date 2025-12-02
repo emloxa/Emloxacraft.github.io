@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft 3D - Optimize Edilmiş</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background-color: #1a1a1a;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            cursor: none;
+        }
+        
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 24px;
+            height: 24px;
+            pointer-events: none;
+            z-index: 100;
+        }
+        
+        .crosshair-dot {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        
+        .crosshair-line {
+            position: absolute;
+            background-color: rgba(255, 255, 255, 0.7);
+        }
+        
+        .crosshair-horizontal {
+            width: 12px;
+            height: 2px;
+            top: 11px;
+            left: 6px;
+        }
+        
+        .crosshair-vertical {
+            width: 2px;
+            height: 12px;
+            top: 6px;
+            left: 11px;
+        }
+        
+        #hud {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 6px;
+            z-index: 50;
+        }
+        
+        .slot {
+            width: 60px;
+            height: 60px;
+            background-color: rgba(0, 0, 0, 0.7);
+            border: 3px solid #666;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: all 0.1s ease;
+        }
+        
+        .slot.active {
+            border-color: #fff;
+            background-color: rgba(0, 0, 0, 0.9);
+            transform: scale(1.1);
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+        }
+        
+        .slot-number {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            color: white;
+            font-weight: bold;
+            font-size: 12px;
+            text-shadow: 1px 1px 2px black;
+            background: rgba(0, 0, 0, 0.7);
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .block-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 4px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .block-name {
+            color: white;
+            font-size: 10px;
+            margin-top: 2px;
+            text-shadow: 1px 1px 2px black;
+        }
+        
+        #debugInfo {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 8px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+            z-index: 50;
+            backdrop-filter: blur(2px);
+        }
+        
+        #instructions {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            color: white;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 12px;
+            border-radius: 5px;
+            font-size: 12px;
+            z-index: 50;
+            max-width: 250px;
+            backdrop-filter: blur(2px);
+        }
+        
+        #instructions h3 {
+            margin-bottom: 8px;
+            color: #4CAF50;
+            font-size: 14px;
+        }
+        
+        #instructions ul {
+            margin-left: 16px;
+        }
+        
+        #instructions li {
+            margin-bottom: 4px;
+            font-size: 11px;
+        }
+        
+        #loadingScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #1a1a1a;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            color: white;
+            font-size: 20px;
+        }
+        
+        #loadingBar {
+            width: 300px;
+            height: 16px;
+            background-color: #333;
+            margin-top: 20px;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        #loadingProgress {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #4CAF50, #8BC34A);
+            transition: width 0.3s ease;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        canvas {
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="loadingScreen">
+        <div>Minecraft 3D Yükleniyor...</div>
+        <div id="loadingBar">
+            <div id="loadingProgress"></div>
+        </div>
+    </div>
+    
+    <div id="gameContainer">
+        <div id="crosshair">
+            <div class="crosshair-dot"></div>
+            <div class="crosshair-line crosshair-horizontal"></div>
+            <div class="crosshair-line crosshair-vertical"></div>
+        </div>
+        
+        <div id="debugInfo">
+            <div>Konum: <span id="position">Yükleniyor...</span></div>
+            <div>Hız: <span id="speed">0</span> blok/sn</div>
+            <div>Slot: <span id="selectedBlock">1 - Çimen</span></div>
+            <div>FPS: <span id="fpsCounter">0</span></div>
+            <div>Bloklar: <span id="blockCount">0</span></div>
+            <div>Zemin: <span id="onGround">Hayır</span></div>
+        </div>
+        
+        <div id="instructions">
+            <h3>Kontroller</h3>
+            <ul>
+                <li><strong>WASD:</strong> Hareket</li>
+                <li><strong>Fare:</strong> Bakış</li>
+                <li><strong>Space:</strong> Zıpla</li>
+                <li><strong>Shift:</strong> Hızlı Koş</li>
+                <li><strong>Sol Tık:</strong> Blok Kır</li>
+                <li><strong>Sağ Tık:</strong> Blok Yerleştir</li>
+                <li><strong>1-3:</strong> Slot Değiştir</li>
+                <li><strong>F:</strong> Uçuş Modu</li>
+                <li><strong>ESC:</strong> Fareyi Serbest Bırak</li>
+            </ul>
+        </div>
+        
+        <div id="hud">
+            <!-- Slots will be generated by JavaScript -->
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Oyun ayarları
+        const WORLD_SIZE = 32; // 32x32 blokluk dünya
+        const WORLD_HEIGHT = 16; // 16 blok yükseklik
+        const RENDER_DISTANCE = 8; // Görüş mesafesi
+        const PLAYER_HEIGHT = 2.0; // Oyuncu yüksekliği (2 blok)
+        const PLAYER_WIDTH = 0.6; // Oyuncu genişliği
+        
+        // Oyun başlatma
+        document.addEventListener('DOMContentLoaded', () => {
+            const loadingScreen = document.getElementById('loadingScreen');
+            const loadingProgress = document.getElementById('loadingProgress');
+            
+            let progress = 0;
+            const loadInterval = setInterval(() => {
+                progress += Math.random() * 25;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(loadInterval);
+                    setTimeout(() => {
+                        loadingScreen.classList.add('hidden');
+                        initGame();
+                    }, 300);
+                }
+                loadingProgress.style.width = `${progress}%`;
+            }, 80);
+        });
+        
+        function initGame() {
+            // Three.js bileşenleri
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.Fog(0x87CEEB, 15, 80);
+            
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 200);
+            camera.position.set(8, 15, 8);
+            
+            const renderer = new THREE.WebGLRenderer({ 
+                antialias: true,
+                powerPreference: "high-performance"
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('gameContainer').appendChild(renderer.domElement);
+            
+            // Işıklandırma
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(50, 100, 50);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 1024;
+            directionalLight.shadow.mapSize.height = 1024;
+            directionalLight.shadow.camera.near = 0.5;
+            directionalLight.shadow.camera.far = 200;
+            directionalLight.shadow.camera.left = -50;
+            directionalLight.shadow.camera.right = 50;
+            directionalLight.shadow.camera.top = 50;
+            directionalLight.shadow.camera.bottom = -50;
+            scene.add(directionalLight);
+            
+            // Gökyüzü
+            const skyColor = new THREE.Color(0x87CEEB);
+            scene.background = skyColor;
+            
+            // Blok tipleri
+            const blockTypes = {
+                0: { name: 'Hava', color: null },
+                1: { name: 'Çimen', color: 0x7CFC00, topColor: 0x7CFC00, sideColor: 0x8B7355 },
+                2: { name: 'Toprak', color: 0x8B7355 },
+                3: { name: 'Taş', color: 0x808080 }
+            };
+            
+            // Dünya veri yapısı
+            const world = new Array(WORLD_SIZE);
+            for (let x = 0; x < WORLD_SIZE; x++) {
+                world[x] = new Array(WORLD_SIZE);
+                for (let z = 0; z < WORLD_SIZE; z++) {
+                    world[x][z] = new Array(WORLD_HEIGHT).fill(0);
+                }
+            }
+            
+            // Yükseklik haritası oluştur (perlin gürültüsü benzeri)
+            function generateHeightMap() {
+                const heightMap = new Array(WORLD_SIZE);
+                for (let x = 0; x < WORLD_SIZE; x++) {
+                    heightMap[x] = new Array(WORLD_SIZE);
+                    for (let z = 0; z < WORLD_SIZE; z++) {
+                        // Perlin gürültüsü benzeri bir fonksiyon
+                        const scale = 0.1;
+                        const height = 
+                            Math.sin(x * scale) * Math.cos(z * scale) * 3 +
+                            Math.sin(x * scale * 0.5) * Math.cos(z * scale * 0.5) * 5 +
+                            8; // Temel yükseklik
+                        
+                        heightMap[x][z] = Math.floor(Math.max(1, Math.min(WORLD_HEIGHT - 1, height)));
+                    }
+                }
+                return heightMap;
+            }
+            
+            // Dünya oluştur
+            function generateWorld() {
+                const heightMap = generateHeightMap();
+                let blockCount = 0;
+                
+                // Blok geometrisi (tüm bloklar için aynı geometriyi kullan)
+                const blockGeometry = new THREE.BoxGeometry(1, 1, 1);
+                
+                for (let x = 0; x < WORLD_SIZE; x++) {
+                    for (let z = 0; z < WORLD_SIZE; z++) {
+                        const height = heightMap[x][z];
+                        
+                        for (let y = 0; y < WORLD_HEIGHT; y++) {
+                            let blockType = 0;
+                            
+                            if (y === 0) {
+                                // En alt katman - taş
+                                blockType = 3;
+                            } else if (y < height - 3) {
+                                // Taş katmanı
+                                blockType = 3;
+                            } else if (y < height - 1) {
+                                // Toprak katmanı
+                                blockType = 2;
+                            } else if (y < height) {
+                                // Çimen katmanı
+                                blockType = 1;
+                            }
+                            
+                            if (blockType !== 0) {
+                                // Materyal oluştur
+                                let material;
+                                if (blockType === 1) {
+                                    // Çimen için farklı yüzey renkleri
+                                    const materials = [
+                                        new THREE.MeshLambertMaterial({ color: blockTypes[1].sideColor }),
+                                        new THREE.MeshLambertMaterial({ color: blockTypes[1].sideColor }),
+                                        new THREE.MeshLambertMaterial({ color: blockTypes[1].topColor }),
+                                        new THREE.MeshLambertMaterial({ color: 0x654321 }),
+                                        new THREE.MeshLambertMaterial({ color: blockTypes[1].sideColor }),
+                                        new THREE.MeshLambertMaterial({ color: blockTypes[1].sideColor })
+                                    ];
+                                    material = materials;
+                                } else {
+                                    material = new THREE.MeshLambertMaterial({ 
+                                        color: blockTypes[blockType].color 
+                                    });
+                                }
+                                
+                                // Mesh oluştur
+                                const block = new THREE.Mesh(blockGeometry, material);
+                                block.position.set(x, y, z);
+                                block.castShadow = true;
+                                block.receiveShadow = true;
+                                block.userData = { 
+                                    type: blockType, 
+                                    x: x, 
+                                    y: y, 
+                                    z: z,
+                                    isBlock: true
+                                };
+                                
+                                scene.add(block);
+                                world[x][z][y] = block;
+                                blockCount++;
+                            }
+                        }
+                    }
+                }
+                
+                console.log(`Dünya oluşturuldu: ${blockCount} blok`);
+                document.getElementById('blockCount').textContent = blockCount;
+                
+                // Optimizasyon: Sadece görünen blokları render et
+                optimizeRendering();
+            }
+            
+            // Optimizasyon: Sadece görünen yüzeyleri render et
+            function optimizeRendering() {
+                // Basit bir frustum culling uygulaması
+                const frustum = new THREE.Frustum();
+                const cameraViewProjectionMatrix = new THREE.Matrix4();
+                
+                function updateFrustum() {
+                    camera.updateMatrixWorld();
+                    camera.updateProjectionMatrix();
+                    cameraViewProjectionMatrix.multiplyMatrices(
+                        camera.projectionMatrix,
+                        camera.matrixWorldInverse
+                    );
+                    frustum.setFromProjectionMatrix(cameraViewProjectionMatrix);
+                }
+                
+                function isInView(block) {
+                    const box = new THREE.Box3().setFromObject(block);
+                    return frustum.intersectsBox(box);
+                }
+                
+                // Render döngüsünde frustum culling yap
+                originalRender = renderer.render;
+                renderer.render = function(scene, camera) {
+                    updateFrustum();
+                    
+                    // Tüm blokların görünürlüğünü kontrol et
+                    let visibleBlocks = 0;
+                    for (let x = 0; x < WORLD_SIZE; x++) {
+                        for (let z = 0; z < WORLD_SIZE; z++) {
+                            for (let y = 0; y < WORLD_HEIGHT; y++) {
+                                const block = world[x][z][y];
+                                if (block) {
+                                    const distance = block.position.distanceTo(camera.position);
+                                    if (distance < RENDER_DISTANCE * 10 && isInView(block)) {
+                                        block.visible = true;
+                                        visibleBlocks++;
+                                    } else {
+                                        block.visible = false;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    
+                    originalRender.call(this, scene, camera);
+                };
+            }
+            
+            // Oyuncu ayarları
+            const player = {
+                velocity: new THREE.Vector3(),
+                position: new THREE.Vector3(8, 15, 8),
+                height: PLAYER_HEIGHT,
+                width: PLAYER_WIDTH,
+                eyeHeight: PLAYER_HEIGHT * 0.9, // Göz seviyesi
+                moveSpeed: {
+                    walk: 5,
+                    run: 8,
+                    fly: 12
+                },
+                jumpForce: 9,
+                canJump: false,
+                isFlying: false,
+                onGround: false
+            };
+            
+            // Kontrol değişkenleri
+            const keys = {};
+            let mouseX = 0;
+            let mouseY = 0;
+            let yaw = 0;
+            let pitch = 0;
+            let isPointerLocked = false;
+            
+            // Slot sistemi
+            let selectedSlot = 1;
+            const slots = [1, 2, 3]; // Sadece 3 slot: 1-Çimen, 2-Toprak, 3-Taş
+            
+            // HUD oluştur
+            function createHUD() {
+                const hud = document.getElementById('hud');
+                hud.innerHTML = '';
+                
+                for (let i = 0; i < 3; i++) {
+                    const slot = document.createElement('div');
+                    slot.className = 'slot';
+                    slot.id = `slot${i + 1}`;
+                    
+                    const slotNumber = document.createElement('div');
+                    slotNumber.className = 'slot-number';
+                    slotNumber.textContent = i + 1;
+                    
+                    const blockIcon = document.createElement('div');
+                    blockIcon.className = 'block-icon';
+                    blockIcon.style.backgroundColor = `#${blockTypes[slots[i]].color.toString(16).padStart(6, '0')}`;
+                    
+                    const blockName = document.createElement('div');
+                    blockName.className = 'block-name';
+                    blockName.textContent = blockTypes[slots[i]].name;
+                    
+                    slot.appendChild(slotNumber);
+                    slot.appendChild(blockIcon);
+                    slot.appendChild(blockName);
+                    hud.appendChild(slot);
+                }
+                
+                updateSelectedSlot();
+            }
+            
+            function updateSelectedSlot() {
+                document.querySelectorAll('.slot').forEach((slot, index) => {
+                    if (index + 1 === selectedSlot) {
+                        slot.classList.add('active');
+                    } else {
+                        slot.classList.remove('active');
+                    }
+                });
+                
+                const blockType = slots[selectedSlot - 1];
+                document.getElementById('selectedBlock').textContent = 
+                    `${selectedSlot} - ${blockTypes[blockType].name}`;
+            }
+            
+            // Blok varlığını kontrol et
+            function blockExists(x, y, z) {
+                if (x < 0 || x >= WORLD_SIZE || 
+                    y < 0 || y >= WORLD_HEIGHT || 
+                    z < 0 || z >= WORLD_SIZE) {
+                    return false;
+                }
+                return world[x][z][y] !== 0 && world[x][z][y] !== undefined;
+            }
+            
+            // Çarpışma kontrolü (iyileştirilmiş)
+            function checkCollision(posX, posY, posZ) {
+                // Oyuncunun AABB'sini hesapla
+                const minX = Math.floor(posX - player.width/2);
+                const maxX = Math.floor(posX + player.width/2);
+                const minY = Math.floor(posY);
+                const maxY = Math.floor(posY + player.height);
+                const minZ = Math.floor(posZ - player.width/2);
+                const maxZ = Math.floor(posZ + player.width/2);
+                
+                // Tüm olası blokları kontrol et
+                for (let x = minX; x <= maxX; x++) {
+                    for (let y = minY; y <= maxY; y++) {
+                        for (let z = minZ; z <= maxZ; z++) {
+                            if (blockExists(x, y, z)) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+                return false;
+            }
+            
+            // Zemin kontrolü
+            function checkGround(posX, posY, posZ) {
+                const checkY = Math.floor(posY - 0.1);
+                const minX = Math.floor(posX - player.width/2);
+                const maxX = Math.floor(posX + player.width/2);
+                const minZ = Math.floor(posZ - player.width/2);
+                const maxZ = Math.floor(posZ + player.width/2);
+                
+                for (let x = minX; x <= maxX; x++) {
+                    for (let z = minZ; z <= maxZ; z++) {
+                        if (blockExists(x, checkY, z)) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+            
+            // Raycast (ışın atma) - blok seçme
+            function raycast() {
+                const raycaster = new THREE.Raycaster();
+                raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+                raycaster.far = 8;
+                
+                // Tüm blokları topla
+                const blocks = [];
+                for (let x = 0; x < WORLD_SIZE; x++) {
+                    for (let z = 0; z < WORLD_SIZE; z++) {
+                        for (let y = 0; y < WORLD_HEIGHT; y++) {
+                            if (world[x][z][y]) {
+                                blocks.push(world[x][z][y]);
+                            }
+                        }
+                    }
+                }
+                
+                const intersects = raycaster.intersectObjects(blocks);
+                
+                if (intersects.length > 0) {
+                    const intersect = intersects[0];
+                    const point = intersect.point;
+                    const normal = intersect.face.normal;
+                    
+                    // Blok pozisyonunu hesapla
+                    const blockPos = new THREE.Vector3(
+                        Math.floor(intersect.object.position.x),
+                        Math.floor(intersect.object.position.y),
+                        Math.floor(intersect.object.position.z)
+                    );
+                    
+                    // Kırılacak blok pozisyonu
+                    const breakPos = blockPos.clone();
+                    
+                    // Yerleştirilecek blok pozisyonu
+                    const placePos = blockPos.clone().add(normal);
+                    
+                    return {
+                        breakBlock: breakPos,
+                        placeBlock: placePos,
+                        normal: normal,
+                        point: point
+                    };
+                }
+                
+                return null;
+            }
+            
+            // Blok kırma
+            function breakBlock() {
+                const hit = raycast();
+                if (hit) {
+                    const x = hit.breakBlock.x;
+                    const y = hit.breakBlock.y;
+                    const z = hit.breakBlock.z;
+                    
+                    if (blockExists(x, y, z)) {
+                        // Sahneden kaldır
+                        scene.remove(world[x][z][y]);
+                        world[x][z][y] = 0;
+                        
+                        // Blok sayısını güncelle
+                        let blockCount = 0;
+                        for (let xx = 0; xx < WORLD_SIZE; xx++) {
+                            for (let zz = 0; zz < WORLD_SIZE; zz++) {
+                                for (let yy = 0; yy < WORLD_HEIGHT; yy++) {
+                                    if (world[xx][zz][yy]) blockCount++;
+                                }
+                            }
+                        }
+                        document.getElementById('blockCount').textContent = blockCount;
+                    }
+                }
+            }
+            
+            // Blok yerleştirme
+            function placeBlock() {
+                const hit = raycast();
+                if (hit && selectedSlot >= 1 && selectedSlot <= 3) {
+                    const x = Math.floor(hit.placeBlock.x);
+                    const y = Math.floor(hit.placeBlock.y);
+                    const z = Math.floor(hit.placeBlock.z);
+                    
+                    // Sınır kontrolü
+                    if (x < 0 || x >= WORLD_SIZE || 
+                        y < 0 || y >= WORLD_HEIGHT || 
+                        z < 0 || z >= WORLD_SIZE) {
+                        return;
+                    }
+                    
+                    // Zaten blok var mı?
+                    if (blockExists(x, y, z)) {
+                        return;
+                    }
+                    
+                    // Oyuncunun içine blok yerleştirmeyi önle
+                    const playerMinX = Math.floor(player.position.x - player.width/2);
+                    const playerMaxX = Math.floor(player.position.x + player.width/2);
+                    const playerMinY = Math.floor(player.position.y);
+                    const playerMaxY = Math.floor(player.position.y + player.height);
+                    const playerMinZ = Math.floor(player.position.z - player.width/2);
+                    const playerMaxZ = Math.floor(player.position.z + player.width/2);
+                    
+                    if (x >= playerMinX && x <= playerMaxX &&
+                        y >= playerMinY && y <= playerMaxY &&
+                        z >= playerMinZ && z <= playerMaxZ) {
+                        return;
+                    }
+                    
+                    // Blok tipi
+                    const blockType = slots[selectedSlot - 1];
+                    
+                    // Materyal oluştur
+                    let material;
+                    if (blockType === 1) {
+                        const materials = [
+                            new THREE.MeshLambertMaterial({ color: blockTypes[1].sideColor }),
+                            new THREE.MeshLambertMaterial({ color: blockTypes[1].sideColor }),
+                            new THREE.MeshLambertMaterial({ color: blockTypes[1].topColor }),
+                            new THREE.MeshLambertMaterial({ color: 0x654321 }),
+                            new THREE.MeshLambertMaterial({ color: blockTypes[1].sideColor }),
+                            new THREE.MeshLambertMaterial({ color: blockTypes[1].sideColor })
+                        ];
+                        material = materials;
+                    } else {
+                        material = new THREE.MeshLambertMaterial({ 
+                            color: blockTypes[blockType].color 
+                        });
+                    }
+                    
+                    // Blok oluştur
+                    const blockGeometry = new THREE.BoxGeometry(1, 1, 1);
+                    const block = new THREE.Mesh(blockGeometry, material);
+                    block.position.set(x, y, z);
+                    block.castShadow = true;
+                    block.receiveShadow = true;
+                    block.userData = { 
+                        type: blockType, 
+                        x: x, 
+                        y: y, 
+                        z: z,
+                        isBlock: true
+                    };
+                    
+                    // Sahneye ekle ve dünyaya kaydet
+                    scene.add(block);
+                    world[x][z][y] = block;
+                    
+                    // Blok sayısını güncelle
+                    let blockCount = 0;
+                    for (let xx = 0; xx < WORLD_SIZE; xx++) {
+                        for (let zz = 0; zz < WORLD_SIZE; zz++) {
+                            for (let yy = 0; yy < WORLD_HEIGHT; yy++) {
+                                if (world[xx][zz][yy]) blockCount++;
+                            }
+                        }
+                    }
+                    document.getElementById('blockCount').textContent = blockCount;
+                }
+            }
+            
+            // Oyuncu hareketi
+            function updatePlayer(deltaTime) {
+                // Yerçekimi
+                if (!player.isFlying) {
+                    player.velocity.y -= 20 * deltaTime;
+                } else {
+                    player.velocity.y *= 0.9;
+                }
+                
+                // Zemin kontrolü
+                player.onGround = checkGround(
+                    player.position.x, 
+                    player.position.y, 
+                    player.position.z
+                );
+                document.getElementById('onGround').textContent = player.onGround ? 'Evet' : 'Hayır';
+                
+                if (player.onGround && player.velocity.y < 0) {
+                    player.velocity.y = 0;
+                    player.canJump = true;
+                }
+                
+                // Hareket vektörü
+                const moveVector = new THREE.Vector3();
+                
+                if (keys['KeyW']) moveVector.z -= 1;
+                if (keys['KeyS']) moveVector.z += 1;
+                if (keys['KeyA']) moveVector.x -= 1;
+                if (keys['KeyD']) moveVector.x += 1;
+                
+                // Hız ayarı
+                const speedMultiplier = (keys['ShiftLeft'] || keys['ShiftRight']) ? 1.5 : 1;
+                const baseSpeed = player.isFlying ? player.moveSpeed.fly : player.moveSpeed.walk;
+                
+                // Hareket uygula
+                if (moveVector.length() > 0) {
+                    moveVector.normalize();
+                    moveVector.applyEuler(camera.rotation);
+                    moveVector.y = 0;
+                    moveVector.multiplyScalar(baseSpeed * speedMultiplier);
+                    
+                    player.velocity.x = moveVector.x;
+                    player.velocity.z = moveVector.z;
+                } else {
+                    // Sürtünme
+                    player.velocity.x *= 0.8;
+                    player.velocity.z *= 0.8;
+                }
+                
+                // Zıplama
+                if (keys['Space']) {
+                    if (player.isFlying) {
+                        player.velocity.y = baseSpeed * 0.8;
+                    } else if (player.canJump && player.onGround) {
+                        player.velocity.y = player.jumpForce;
+                        player.canJump = false;
+                        player.onGround = false;
+                    }
+                }
+                
+                // Uçuşta aşağı inme
+                if (player.isFlying && (keys['ShiftLeft'] || keys['ShiftRight'])) {
+                    player.velocity.y = -baseSpeed * 0.8;
+                }
+                
+                // Çarpışma kontrolü ile hareket
+                const delta = player.velocity.clone().multiplyScalar(deltaTime);
+                
+                // X ekseni çarpışması
+                let newX = player.position.x + delta.x;
+                if (!checkCollision(newX, player.position.y, player.position.z)) {
+                    player.position.x = newX;
+                } else {
+                    player.velocity.x = 0;
+                }
+                
+                // Y ekseni çarpışması
+                let newY = player.position.y + delta.y;
+                if (!checkCollision(player.position.x, newY, player.position.z)) {
+                    player.position.y = newY;
+                } else {
+                    if (delta.y < 0) {
+                        player.onGround = true;
+                        player.canJump = true;
+                    }
+                    player.velocity.y = 0;
+                }
+                
+                // Z ekseni çarpışması
+                let newZ = player.position.z + delta.z;
+                if (!checkCollision(player.position.x, player.position.y, newZ)) {
+                    player.position.z = newZ;
+                } else {
+                    player.velocity.z = 0;
+                }
+                
+                // Yere düşme koruması
+                if (player.position.y < 2) {
+                    player.position.y = 2;
+                    player.velocity.y = 0;
+                    player.onGround = true;
+                    player.canJump = true;
+                }
+                
+                // Kamera pozisyonunu güncelle
+                camera.position.copy(player.position);
+                camera.position.y += player.eyeHeight;
+                
+                // Hız bilgisi
+                const horizontalSpeed = Math.sqrt(
+                    player.velocity.x * player.velocity.x + 
+                    player.velocity.z * player.velocity.z
+                ).toFixed(1);
+                document.getElementById('speed').textContent = horizontalSpeed;
+                
+                // Konum bilgisi
+                document.getElementById('position').textContent = 
+                    `${player.position.x.toFixed(1)} ${player.position.y.toFixed(1)} ${player.position.z.toFixed(1)}`;
+            }
+            
+            // Olay dinleyicileri
+            document.addEventListener('keydown', (event) => {
+                keys[event.code] = true;
+                
+                // Slot değiştirme (1-3)
+                if (event.code >= 'Digit1' && event.code <= 'Digit3') {
+                    selectedSlot = parseInt(event.code.replace('Digit', ''));
+                    updateSelectedSlot();
+                }
+                
+                // Uçuş modu
+                if (event.code === 'KeyF') {
+                    player.isFlying = !player.isFlying;
+                    console.log(`Uçuş modu: ${player.isFlying ? 'AÇIK' : 'KAPALI'}`);
+                }
+                
+                // ESC ile fareyi serbest bırak
+                if (event.code === 'Escape') {
+                    if (document.pointerLockElement) {
+                        document.exitPointerLock();
+                    }
+                }
+            });
+            
+            document.addEventListener('keyup', (event) => {
+                keys[event.code] = false;
+            });
+            
+            document.addEventListener('mousedown', (event) => {
+                if (!isPointerLocked) return;
+                
+                if (event.button === 0) { // Sol tık - blok kır
+                    breakBlock();
+                } else if (event.button === 2) { // Sağ tık - blok yerleştir
+                    placeBlock();
+                }
+            });
+            
+            document.addEventListener('contextmenu', (event) => {
+                event.preventDefault();
+            });
+            
+            document.addEventListener('mousemove', (event) => {
+                if (isPointerLocked) {
+                    mouseX = event.movementX || 0;
+                    mouseY = event.movementY || 0;
+                    
+                    yaw -= mouseX * 0.002;
+                    pitch -= mouseY * 0.002;
+                    pitch = Math.max(-Math.PI/2.1, Math.min(Math.PI/2.1, pitch));
+                    
+                    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+                }
+            });
+            
+            // Fare kilitleme olayları
+            document.addEventListener('pointerlockchange', () => {
+                isPointerLocked = !!document.pointerLockElement;
+                document.getElementById('gameContainer').style.cursor = 
+                    isPointerLocked ? 'none' : 'default';
+            });
+            
+            renderer.domElement.addEventListener('click', () => {
+                if (!isPointerLocked) {
+                    renderer.domElement.requestPointerLock();
+                }
+            });
+            
+            // Pencere boyutu değişikliği
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+            
+            // FPS sayacı
+            let frameCount = 0;
+            let lastTime = performance.now();
+            let fps = 60;
+            
+            function updateFPS() {
+                frameCount++;
+                const currentTime = performance.now();
+                if (currentTime >= lastTime + 1000) {
+                    fps = frameCount;
+                    frameCount = 0;
+                    lastTime = currentTime;
+                    document.getElementById('fpsCounter').textContent = fps;
+                }
+            }
+            
+            // Ana döngü
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                const currentTime = performance.now();
+                const deltaTime = Math.min(0.05, (currentTime - lastTime) / 1000);
+                
+                updatePlayer(deltaTime);
+                updateFPS();
+                
+                renderer.render(scene, camera);
+            }
+            
+            // Oyunu başlat
+            generateWorld();
+            createHUD();
+            animate();
+        }
+    </script>
+</body>
+</html>
